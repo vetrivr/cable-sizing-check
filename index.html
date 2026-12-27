@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cable sizing check</title>
+<style>
+:root{color-scheme:light dark;--bg:#f3f6f7;--fg:#14242b;--line:#9db0b8;--ok:#176b45;--bad:#a52a20}
+@media(prefers-color-scheme:dark){:root{--bg:#132027;--fg:#e5eef1;--line:#48616c;--ok:#72d3a3;--bad:#ff9a8f}}
+body{background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif;max-width:34rem;margin:auto;padding:1rem}
+label{display:flex;justify-content:space-between;gap:1rem;padding:.4rem 0;border-bottom:1px solid var(--line)}
+input,select{width:7rem;font:inherit}
+p.r{font-weight:600}.ok{color:var(--ok)}.bad{color:var(--bad)}
+</style></head><body>
+<h1>Cable sizing check</h1>
+<p>Three-phase XLPE cable: current rating, voltage drop and short-circuit withstand. Take cable data from the manufacturer's datasheet. Blank results mean an input is missing.</p>
+<div id="f"></div><div id="out" aria-live="polite"></div>
+<p><small>Preliminary check only. Verify against the applicable IS/IEC standards. Screen or sheath fault rating is not checked.</small></p>
+<script>
+const F=[["P","Load (kW)"],["V","Line voltage (V)"],["pf","Power factor"],["L","Route length (m)"],["n","Cables per phase",1],["A","Conductor area per cable (mm²)"],["I0","Datasheet rating per cable (A)"],["d","Overall derating factor",1],["R","R at operating temp. (Ω/km)"],["X","X (Ω/km)"],["lim","Voltage drop limit (%)"],["Isc","Fault current (kA)"],["t","Fault duration (s)",1]];
+f.innerHTML=F.map(([id,t,v])=>`<label>${t}<input id="${id}" type="number" step="any" min="0" value="${v??""}"></label>`).join("")+'<label>Conductor<select id="k"><option value="143">Copper</option><option value="94">Aluminium</option></select></label>';
+function calc(){
+ const x={};for(const [id] of F){const v=document.getElementById(id).value;if(v===""||+v<0){out.innerHTML="";return}x[id]=+v}
+ if(!x.V||!x.pf||x.pf>1||!x.n||!x.A){out.innerHTML="<p class='bad'>Voltage, cable count and area must be above 0; power factor between 0 and 1.</p>";return}
+ const I=x.P*1000/(Math.sqrt(3)*x.V*x.pf),cap=x.I0*x.d*x.n;
+ const vd=Math.sqrt(3)*I*x.L/1000*(x.R*x.pf+x.X*Math.sin(Math.acos(x.pf)))/x.n/x.V*100;
+ const smin=x.Isc*1000*Math.sqrt(x.t)/+k.value;
+ const row=(ok,s)=>`<p class="r ${ok?"ok":"bad"}">${ok?"Pass":"Fail"}: ${s}</p>`;
+ out.innerHTML=row(cap>=I,`load ${I.toFixed(1)} A, derated capacity ${cap.toFixed(1)} A`)+row(vd<=x.lim,`voltage drop ${vd.toFixed(2)} %`)+row(x.A>=smin,`minimum area for fault ${smin.toFixed(1)} mm² (one cable carries the full fault)`);
+}
+document.addEventListener("input",calc);
+</script></body></html>
